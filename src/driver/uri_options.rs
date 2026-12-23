@@ -55,6 +55,19 @@ fn utf8<'a>(key: &str, v: &Value<'a>) -> Result<&'a str, String> {
     }
 }
 
+/// A username or password: a string without NUL characters (PHPC-2818: libmongoc's C string
+/// setters would truncate at the first one), checked before its UTF-8 as phongo does.
+fn credential<'a>(key: &str, v: &Value<'a>) -> Result<&'a str, String> {
+    if let Value::Utf8(s) = v
+        && s.contains(&0)
+    {
+        return Err(format!(
+            "Value for URI option \"{key}\" cannot contain NUL characters."
+        ));
+    }
+    utf8(key, v)
+}
+
 fn is(key: &str, name: &str) -> bool {
     key.eq_ignore_ascii_case(name)
 }
@@ -111,9 +124,9 @@ fn apply_generic(u: &mut Uri, doc: &[u8]) -> R {
                 });
             }
         } else if is(key, "username") {
-            u.set_username(utf8(key, &v)?);
+            u.set_username(credential(key, &v)?);
         } else if is(key, "password") {
-            u.set_password(utf8(key, &v)?);
+            u.set_password(credential(key, &v)?);
         } else if is(key, "authmechanism") {
             u.set_auth_mechanism(utf8(key, &v)?);
         } else if is(key, "authsource") {

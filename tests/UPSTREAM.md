@@ -27,3 +27,9 @@ git -C tests/spec fetch origin <commit> && git -C tests/spec checkout <commit>
 after 2.5.8): `connect/compression-001.phpt`, `manager/manager-ctor-compressors-001.phpt` and
 `manager/manager-ctor-compressors-error-001.phpt` added, `manager/manager-ctor_error-003.phpt`
 updated.
+
+`phpt/`: from mongo-php-driver `95e74ff85` (PHPC-2812 and PHPC-2813, foreach over BSON values
+after unsetting their last dynamic property, after 2.5.8): `bson/bug2812-001.phpt` to
+`bson/bug2812-004.phpt` and `bson/bug2813-001.phpt` added. From `04884070` and `5b6bbb0d`
+(PHPC-2818, NUL characters in the username and password options):
+`manager/manager-ctor-credentials-error-001.phpt` added.
