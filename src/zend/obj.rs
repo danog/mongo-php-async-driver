@@ -125,11 +125,44 @@ unsafe extern "C" fn std_get_gc(
     sys::zend_std_get_gc(o, table, n)
 }
 
+/// phongo_std_unset_property (PHPC-2812, PHPC-2813): foreach reads `object->properties` when it
+/// exists and calls get_properties only when it does not, so a table left empty by unsetting the
+/// last dynamic property hid the properties that get_properties shows (ObjectId's "oid", ...).
+/// Unsetting the last one of an object with its own get_properties (no declared properties, no
+/// iterator) frees that table again. To remove with PHP 8 (dynamic properties throw in PHP 9).
+unsafe extern "C" fn std_unset_property(
+    o: *mut sys::zend_object,
+    name: *mut sys::zend_string,
+    cache_slot: *mut *mut std::ffi::c_void,
+) {
+    let props = (*o).properties;
+    if props.is_null()
+        || !super::hash::custom_properties(o)
+        || (*(*o).ce).get_iterator.is_some()
+        || (*(*o).ce).default_properties_count != 0
+        || super::hash::count(props) != 1
+        || sys::zend_hash_find(props, name).is_null()
+    {
+        sys::zend_std_unset_property(o, name, cache_slot);
+        return;
+    }
+    // the removed value's destructor can release the object or change its properties
+    let held = super::hash::hold_obj(o);
+    sys::zend_std_unset_property(o, name, cache_slot);
+    let props = (*o).properties;
+    if !props.is_null() && super::hash::count(props) == 0 {
+        (*o).properties = null_mut();
+        super::hash::release(props);
+    }
+    super::hash::unhold_obj(o, held);
+}
+
 pub unsafe fn init_std() {
     let s = &mut *STD.get();
     *s = sys::std_object_handlers;
     s.clone_obj = None;
     s.get_gc = Some(std_get_gc);
+    s.unset_property = Some(std_unset_property);
 }
 
 /// A handler table for `Obj<T>` based on phongo's std handlers (offset and free_obj set).
