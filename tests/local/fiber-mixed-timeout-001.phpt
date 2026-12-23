@@ -6,7 +6,9 @@ flight with a deadline shorter than a blocking {main} call (made where PHP forbi
 switches: a tick function) that keeps the loop from running past it. When the loop runs
 afterwards, the fiber gets its reply when it is there by then (also one that came after the
 deadline: the wait could not end earlier), the server's maxTimeMS error, or the socket timeout
-when no reply is there; never a hang, never another operation's reply. Made anywhere else,
+when no reply is there; never a hang, never another operation's reply. maxTimeMS is the server's
+limit only (no client deadline): the case it does not reach has a wide margin, as mongod took
+over 300 ms for a 50 ms $where next to {main}'s on the macOS runners. Made anywhere else,
 {main}'s call waits through the loop (busy with the fiber's wait), so the fiber's wait ends at
 its deadline.
 --SKIPIF--
@@ -51,7 +53,7 @@ $cases = [
     'socketTimeoutMS=300, reply after 450 ms' => fn () => $short->executeQuery($ns, $slow(450, 1)),
     'socketTimeoutMS=300, reply after 900 ms' => fn () => $short->executeQuery($ns, $slow(900, 1)),
     'maxTimeMS=100 expires (450 ms)' => fn () => $m->executeQuery($ns, $slow(450, 1, ['maxTimeMS' => 100])),
-    'maxTimeMS=300 not reached (50 ms)' => fn () => $m->executeQuery($ns, $slow(50, 1, ['maxTimeMS' => 300])),
+    'maxTimeMS=2000 not reached (50 ms)' => fn () => $m->executeQuery($ns, $slow(50, 1, ['maxTimeMS' => 2000])),
 ];
 
 foreach (['blocking', 'loop'] as $mode) {
@@ -81,10 +83,10 @@ socketTimeoutMS=300, reply after 50 ms: fiber ({main}: main)
 socketTimeoutMS=300, reply after 450 ms: fiber ({main}: main)
 socketTimeoutMS=300, reply after 900 ms: MongoDB\Driver\Exception\ConnectionTimeoutException: Failed to send "find" command with database "mdrop_local": Failed to read 4 bytes: socket error or timeout ({main}: main)
 maxTimeMS=100 expires (450 ms): MongoDB\Driver\Exception\ExecutionTimeoutException: %s ({main}: main)
-maxTimeMS=300 not reached (50 ms): fiber ({main}: main)
+maxTimeMS=2000 not reached (50 ms): fiber ({main}: main)
 {main} loop
 socketTimeoutMS=300, reply after 50 ms: fiber ({main}: main)
 socketTimeoutMS=300, reply after 450 ms: MongoDB\Driver\Exception\ConnectionTimeoutException: Failed to send "find" command with database "mdrop_local": Failed to read 4 bytes: socket error or timeout ({main}: main)
 socketTimeoutMS=300, reply after 900 ms: MongoDB\Driver\Exception\ConnectionTimeoutException: Failed to send "find" command with database "mdrop_local": Failed to read 4 bytes: socket error or timeout ({main}: main)
 maxTimeMS=100 expires (450 ms): MongoDB\Driver\Exception\ExecutionTimeoutException: %s ({main}: main)
-maxTimeMS=300 not reached (50 ms): fiber ({main}: main)
+maxTimeMS=2000 not reached (50 ms): fiber ({main}: main)
