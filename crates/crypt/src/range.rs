@@ -693,36 +693,6 @@ pub fn insert_payload(
     Ok(w.finish())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn edges_like_libmongocrypt() {
-        // test-mc-range-edge-generation.c: value 2, min 0, max 7, sparsity 1, trimFactor 0
-        let o = type_info32(2, Some((0, 7))).unwrap();
-        let e = edges_new(&bits(o.value as u64, 32, o.max.leading_zeros()), 1, Some(0)).unwrap();
-        assert_eq!(e.edges, ["root", "010", "0", "01"]);
-        // default trim factor clamps to maxlen - 1
-        let e = edges_new("010", 1, None).unwrap();
-        assert_eq!(e.used_trim_factor, 2);
-        assert_eq!(e.edges, ["010", "01"]);
-    }
-
-    #[test]
-    fn encodings() {
-        assert_eq!(type_info32(i32::MIN, None).unwrap().value, 0);
-        assert_eq!(type_info32(0, None).unwrap().value, 1 << 31);
-        assert_eq!(type_info64(-1, None).unwrap().value, (1u64 << 63) - 1);
-        assert!(type_info_double(f64::NAN, None, None).is_err());
-        let a = type_info_double(-1.5, None, None).unwrap().value;
-        let b = type_info_double(-0.5, None, None).unwrap().value;
-        let c = type_info_double(0.0, None, None).unwrap().value;
-        let d = type_info_double(2.0, None, None).unwrap().value;
-        assert!(a < b && b < c && c < d);
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Range queries: mincover (mc-range-mincover*.c), FLE2RangeFindDriverSpec (mc-fle2-rfds.c) and
 // FLE2FindRangePayloadV2 (mc-fle2-find-range-payload-v2.c)
@@ -1735,4 +1705,34 @@ pub fn encrypt_expression(
     w.end(and);
     w.end(v);
     Ok(w.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edges_like_libmongocrypt() {
+        // test-mc-range-edge-generation.c: value 2, min 0, max 7, sparsity 1, trimFactor 0
+        let o = type_info32(2, Some((0, 7))).unwrap();
+        let e = edges_new(&bits(o.value as u64, 32, o.max.leading_zeros()), 1, Some(0)).unwrap();
+        assert_eq!(e.edges, ["root", "010", "0", "01"]);
+        // default trim factor clamps to maxlen - 1
+        let e = edges_new("010", 1, None).unwrap();
+        assert_eq!(e.used_trim_factor, 2);
+        assert_eq!(e.edges, ["010", "01"]);
+    }
+
+    #[test]
+    fn encodings() {
+        assert_eq!(type_info32(i32::MIN, None).unwrap().value, 0);
+        assert_eq!(type_info32(0, None).unwrap().value, 1 << 31);
+        assert_eq!(type_info64(-1, None).unwrap().value, (1u64 << 63) - 1);
+        assert!(type_info_double(f64::NAN, None, None).is_err());
+        let a = type_info_double(-1.5, None, None).unwrap().value;
+        let b = type_info_double(-0.5, None, None).unwrap().value;
+        let c = type_info_double(0.0, None, None).unwrap().value;
+        let d = type_info_double(2.0, None, None).unwrap().value;
+        assert!(a < b && b < c && c < d);
+    }
 }
